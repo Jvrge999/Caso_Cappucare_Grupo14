@@ -1,10 +1,21 @@
 package com.cappucare.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,20 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 
-/**
- * Lista desplegable reutilizable (Material 3, ExposedDropdownMenuBox) para elegir un valor de
- * una lista: categorías, estados, tipos, etc.
- *
- * Ojo: ExposedDropdownMenu y menuAnchor() son funciones del bloque de ExposedDropdownMenuBox,
- * por eso se usan dentro de él y NO se importan.
- *
- * @param opciones   valores posibles.
- * @param seleccion  valor elegido (null = nada elegido todavía).
- * @param textoDe    cómo mostrar cada valor (por ejemplo { it.etiqueta }).
- * @param error      mensaje de error de validación (null = sin error).
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SelectorDesplegable(
     etiqueta: String,
@@ -34,46 +33,69 @@ fun <T> SelectorDesplegable(
     seleccion: T?,
     textoDe: (T) -> String,
     onSeleccion: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    textoVacio: String = "Seleccionar…",
-    error: String? = null
+    textoVacio: String = "",
+    error: String? = null,
+    modifier: Modifier = Modifier
 ) {
     var expandido by remember { mutableStateOf(false) }
+    val rotacionFlecha by animateFloatAsState(
+        targetValue = if (expandido) 180f else 0f,
+        label = "rotacion_flecha_selector"
+    )
 
-    ExposedDropdownMenuBox(
-        expanded = expandido,
-        onExpandedChange = { expandido = it },
-        modifier = modifier
-    ) {
-        OutlinedTextField(
-            value = if (seleccion != null) textoDe(seleccion) else textoVacio,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(etiqueta) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandido) },
-            isError = error != null,
-            supportingText = if (error != null) {
-                { Text(error) }
-            } else {
-                null
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor()
-        )
-        ExposedDropdownMenu(
-            expanded = expandido,
-            onDismissRequest = { expandido = false }
-        ) {
-            opciones.forEach { opcion ->
-                DropdownMenuItem(
-                    text = { Text(textoDe(opcion)) },
-                    onClick = {
-                        onSeleccion(opcion)
-                        expandido = false
-                    }
-                )
+    val textoMostrado = seleccion?.let(textoDe) ?: textoVacio
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = textoMostrado,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(etiqueta) },
+                isError = error != null,
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = if (expandido) "Cerrar selector" else "Abrir selector",
+                        modifier = Modifier.rotate(rotacionFlecha)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { expandido = !expandido }
+            )
+
+            DropdownMenu(
+                expanded = expandido,
+                onDismissRequest = { expandido = false },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                opciones.forEach { opcion ->
+                    DropdownMenuItem(
+                        text = { Text(textoDe(opcion)) },
+                        onClick = {
+                            onSeleccion(opcion)
+                            expandido = false
+                        }
+                    )
+                }
             }
+        }
+
+        AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Text(
+                text = error.orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
